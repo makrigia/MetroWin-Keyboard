@@ -107,6 +107,10 @@
     <string name="pref_long_press_ms_summary">Default 200</string>
     <string name="pref_auto_caps_title">Capital at the start of a sentence</string>
     <string name="pref_auto_caps_summary">Shift turns on by itself</string>
+
+    <string name="pref_greek_tonos_title">Greek tonos after the letter</string>
+
+    <string name="pref_greek_tonos_summary">Greek layout only. On: type the vowel, then ΄, as on Windows Mobile (α + ΄ = ά). Off: ΄ is a dead key pressed before the vowel, as on a PC.</string>
     <string name="pref_swipe_title">Swipe typing</string>
     <string name="pref_swipe_summary">Slide over the letters to write a word</string>
     <string name="pref_space_cursor_title">Slide on the space bar to move the cursor</string>

@@ -34,6 +34,7 @@ import com.metrowin.keyboard.emoji.EmojiData
 import com.metrowin.keyboard.emoji.EmojiIndex
 import com.metrowin.keyboard.engine.Polyglot
 import com.metrowin.keyboard.engine.Snippets
+import com.metrowin.keyboard.engine.GreekTonos
 import com.metrowin.keyboard.engine.LanguageEngine
 import com.metrowin.keyboard.engine.SuggestOptions
 import com.metrowin.keyboard.calibration.Bias
@@ -156,6 +157,8 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
     private var emojiSearching = false
     private val emojiQuery = StringBuilder()
     private val composing = StringBuilder()
+    // A Greek accent key waiting for its letter (the PC way, when the "tonos after the letter" setting is off): the key ('΄' or '΅'), or null.
+    private var pendingAccent: Char? = null
 
     // Where each letter of the word being typed was tapped, for the correction (see Corrector). Kept as a log of the last letters typed
     // that is checked against the word before use, so a word that was not typed key by key (a restored one) simply has no touch data.
@@ -609,6 +612,7 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
     override fun onShiftLongPress() { setShift(if (shift == 2) 0 else 2) }
 
     override fun onFunction(key: Key, repeat: Boolean) {
+        if (key.type == KeyType.SYMBOLS || key.type == KeyType.SYMBOLS_PAGE || key.type == KeyType.EMOJI || key.type == KeyType.LANGUAGE) pendingAccent = null
         when (key.type) {
             KeyType.SHIFT -> {
                 val now = SystemClock.uptimeMillis()
@@ -676,6 +680,31 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
         }
         lastCorrection = null
         val layout = currentLayout()
+        // The Greek accent keys are not letters: left alone they would end the word and land as stray marks, so they are handled here.
+        if (layout.id.substringBefore('-') == "el" && page == Page.LETTERS && text.length == 1) {
+            val ch = text[0]
+            if (GreekTonos.isAccentKey(ch)) { greekAccent(ch); return }
+            val pending = pendingAccent
+            if (pending != null) {
+                pendingAccent = null
+                val combined = GreekTonos.combine(pending, ch)
+                if (combined != null) {
+                    // The dead key was waiting for this letter: the accented letter is typed instead, as part of the word.
+                    relabelRetyped(combined.toString())
+                    tapped += Tapped(combined.lowercaseChar(), pendingTouch, pendingTap)
+                    if (tapped.size > 64) tapped.subList(0, 32).clear()
+                    composing.append(combined)
+                    ic.setComposingText(composing, 1)
+                    autoSpace = false
+                    if (shift == 1) setShift(0)
+                    updateSuggestions()
+                    return
+                }
+                // A letter the accent cannot go on: the accent is typed on its own first, as a dead key does.
+                finishWord(autocorrect = false)
+                ic.commitText(pending.toString(), 1)
+            }
+        }
         val isWord = predictionOn && page == Page.LETTERS &&
             (text.all { Text.isWordChar(it) } || (text.length == 1 && Text.isApostrophe(text[0]) && layout.joinApostrophe && composing.isNotEmpty()))
         if (isWord) {
@@ -699,10 +728,63 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
         }
     }
 
+    /**
+     * A tap on the Greek accent key ('΄', or '΅' with shift). With the setting on (the Windows Mobile way) the accent goes on
+     * the letter just typed; with it off, the key turns into a dead key that waits for the next letter (the PC way).
+     */
+    private fun greekAccent(ch: Char) {
+        val ic = currentInputConnection ?: return
+        if (!prefs.greekTonosAfter) {
+            // Pressed twice, a dead key types itself.
+            if (pendingAccent == ch) {
+                pendingAccent = null
+                finishWord(autocorrect = false)
+                ic.commitText(ch.toString(), 1)
+                refreshContext(); updateSuggestions()
+            } else pendingAccent = ch
+            if (shift == 1) setShift(0)
+            return
+        }
+        pendingAccent = null
+        if (composing.isNotEmpty()) {
+            val old = composing[composing.length - 1]
+            val combined = GreekTonos.combine(ch, old)
+            if (combined != null) {
+                composing.setCharAt(composing.length - 1, combined)
+                // The record of the tapped letters stays in step with the word, so the touch data still matches it.
+                val last = tapped.lastOrNull()
+                if (last != null && last.ch == old.lowercaseChar()) tapped[tapped.lastIndex] = Tapped(combined.lowercaseChar(), last.touch, last.tap)
+                ic.setComposingText(composing, 1)
+                if (shift == 1) setShift(0)
+                updateSuggestions()
+                return
+            }
+        } else {
+            val before = ic.getTextBeforeCursor(1, 0)
+            val prev = if (before != null && before.length == 1) before[0] else null
+            val combined = prev?.let { GreekTonos.combine(ch, it) }
+            if (prev != null && combined != null) {
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(combined.toString(), 1)
+                ic.endBatchEdit()
+                if (shift == 1) setShift(0)
+                refreshContext(); updateSuggestions()
+                return
+            }
+        }
+        // Nothing the accent can go on: it is typed as it is, ending the word like other marks do.
+        finishWord(autocorrect = false)
+        ic.commitText(ch.toString(), 1)
+        if (shift == 1) setShift(0)
+        refreshContext(); updateSuggestions()
+    }
+
     private val shiftRun = Runnable { updateShiftFromCursor() }
     private fun updateShiftSoon() { main.removeCallbacks(shiftRun); main.postDelayed(shiftRun, 30) }
 
     private fun space() {
+        pendingAccent = null
         lastEdit = SystemClock.uptimeMillis()
         clearUpdateNotice()
         if (gifSearching) { typeIntoGifSearch(" "); return }
@@ -739,6 +821,7 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
     }
 
     private fun enter() {
+        pendingAccent = null
         lastEdit = SystemClock.uptimeMillis()
         if (gifSearching) { gifPanel?.run(gifQuery.toString().ifBlank { null }); exitGifSearch(); return }
         if (emojiSearching) { showPanel(Panel.EMOJI); return }
@@ -755,6 +838,7 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
     }
 
     private fun backspace(repeat: Boolean) {
+        pendingAccent = null
         lastEdit = SystemClock.uptimeMillis()
         repeatCount = if (repeat) repeatCount + 1 else 0
         if (gifSearching) { if (gifQuery.isNotEmpty()) gifQuery.deleteCharAt(gifQuery.length - 1); showGifQuery(); return }
