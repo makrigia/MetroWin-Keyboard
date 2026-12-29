@@ -507,8 +507,10 @@ open class MetroWinIME : InputMethodService(), KeyboardListener, SuggestionBar.L
         val layout = currentLayout()
         val several = activeLayouts().size > 1
         // The globe can be hidden to give the space bar its room; then holding the space bar changes language.
-        // shouldOfferSwitchingToNextInputMethod is from Android 9; on 8.x only our own languages can be switched.
-        val multi = (several || (Build.VERSION.SDK_INT >= 28 && shouldOfferSwitchingToNextInputMethod())) && prefs.languageKey
+        // It only earns its place when there is another of our own languages to switch to: offering it for the
+        // system's next input method as well made it call switchToNextInputMethod with a single language active,
+        // which crashes the keyboard on some ROMs (seen on LineageOS 18.1).
+        val multi = several && prefs.languageKey
         val variant = when (field) { Field.EMAIL -> "email"; Field.URI -> "url"; else -> "text" }
         // The keys are built again only when something that shapes them changed (every setting change comes through here).
         val sig = "$page|${layout.hashCode()}|${numberRowOn()}|${prefs.keyHints}|$multi|${prefs.emojiKey}|${prefs.arrangement}|$variant|${prefs.bottomSwap}|${field == Field.PHONE}"
