@@ -171,10 +171,33 @@ class LanguagesFragment : BaseFragment(R.xml.prefs_languages, R.string.screen_la
         if (uri == null || id == null) return@registerForActivityResult
         val layout = app.layouts.get(id) ?: return@registerForActivityResult
         val ctx = requireContext().applicationContext
-        background({ runCatching { ctx.contentResolver.openInputStream(uri)!!.use { LanguageEngine.importDictionary(ctx, layout.dictionaryId, layout.locale, it) } }.getOrDefault(0) }) { count ->
-            if (count > 0) { app.reloadEngines(); toast(getString(R.string.import_done_words, count)) } else toast(R.string.import_failed)
+        val appRef = app
+        background({
+            val count = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { LanguageEngine.importDictionary(ctx, layout.dictionaryId, layout.locale, it) } }.getOrDefault(0)
+            // The reload happens here, not in the screen callback: that callback is dropped when the
+            // screen has been recreated behind the picker, and a dictionary that is saved but never
+            // reloaded looks exactly like an import that did nothing.
+            if (count > 0) appRef.reloadEngines()
+            count
+        }) { count ->
+            if (count > 0) toast(getString(R.string.import_done_words, count)) else toast(R.string.import_failed)
         }
     }
+
+    // The picked language must survive the screen being recreated while the file picker is in
+    // front (common on 2 GB phones): kept in a plain field, it was lost and the import silently
+    // never started.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) pendingLang = savedInstanceState.getString(STATE_PENDING_LANG) ?: pendingLang
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_PENDING_LANG, pendingLang)
+    }
+
+    private companion object { const val STATE_PENDING_LANG = "pending_lang" }
 
     private val openLayout = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult

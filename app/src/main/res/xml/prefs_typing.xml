@@ -5,6 +5,7 @@
     <SwitchPreferenceCompat android:key="long_press_symbols" android:title="@string/pref_long_press_title" android:summary="@string/pref_long_press_summary" android:defaultValue="true" />
     <SeekBarPreference android:key="long_press_ms" android:title="@string/pref_long_press_ms_title" android:summary="@string/pref_long_press_ms_summary" android:defaultValue="200" android:max="800" app:min="50" app:seekBarIncrement="10" app:showSeekBarValue="true" />
     <SwitchPreferenceCompat android:key="auto_caps" android:title="@string/pref_auto_caps_title" android:summary="@string/pref_auto_caps_summary" android:defaultValue="true" />
+    <SwitchPreferenceCompat android:key="greek_tonos_after_letter" android:title="@string/pref_greek_tonos_title" android:summary="@string/pref_greek_tonos_summary" android:defaultValue="true" />
     <SwitchPreferenceCompat android:key="swipe_typing" android:title="@string/pref_swipe_title" android:summary="@string/pref_swipe_summary" android:defaultValue="true" />
     <SwitchPreferenceCompat android:key="symbols_hold_emoji" android:title="@string/pref_symbols_emoji_title" android:summary="@string/pref_symbols_emoji_summary" android:defaultValue="true" />
     <SwitchPreferenceCompat android:key="space_task" android:title="@string/pref_space_task_title" android:summary="@string/pref_space_task_summary" android:defaultValue="true" />

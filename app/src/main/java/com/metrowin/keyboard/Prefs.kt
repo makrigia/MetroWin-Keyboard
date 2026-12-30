@@ -48,6 +48,7 @@ object K {
     const val LONG_PRESS_SYMBOLS = "long_press_symbols"
     const val LONG_PRESS_MS = "long_press_ms"
     const val AUTO_CAPS = "auto_caps"
+    const val TONOS_AFTER_LETTER = "greek_tonos_after_letter"   // Greek layout: the accent after the vowel (Windows Mobile) or as a dead key before it (PC)
     const val SPACE_CURSOR = "space_cursor"
 
     const val SOUND_MODE = "sound_mode"
@@ -224,6 +225,7 @@ class Prefs(context: Context) {
     val longPressSymbols get() = b(K.LONG_PRESS_SYMBOLS, true)
     val longPressMs get() = i(K.LONG_PRESS_MS, 200)
     val autoCaps get() = b(K.AUTO_CAPS, true)
+    val greekTonosAfter get() = b(K.TONOS_AFTER_LETTER, true)
     val spaceCursor get() = b(K.SPACE_CURSOR, true)
 
     val soundMode get() = s(K.SOUND_MODE, "metro")
